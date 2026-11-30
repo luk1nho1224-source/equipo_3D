@@ -71,6 +71,7 @@ aside{background:var(--panel);border-left:1px solid var(--line);display:flex;fle
     </div>
     <div class="tip" id="tip"></div>
     <div class="cap" id="cap"></div>
+    <div id="diag" style="position:absolute;right:8px;bottom:6px;font:11px/1.3 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:6px;pointer-events:none;z-index:5"></div><div id="sw" hidden style="position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:80%;font:13px/1.4 system-ui,sans-serif;background:#fff3cd;color:#5a4300;border:1px solid #e0c060;padding:8px 12px;border-radius:8px;z-index:6">⚠ Tu navegador está dibujando el 3D <b>sin la tarjeta gráfica</b> (por software), por eso va lento. Activa la aceleración por hardware: en Chrome, Configuración → Sistema → «Usar aceleración de gráficos cuando esté disponible»; en Firefox, Ajustes → General → Rendimiento → «Usar aceleración de hardware». Después reinicia el navegador.</div>
     <div class="hint" id="hint">Arrastra para girar · rueda o pellizco para acercar · pulsa una pieza para sacarla y verla sola</div>
   </div>
   <aside>
@@ -348,7 +349,13 @@ new GLTFLoader().parse(bin,'',g=>{
 },()=>{document.getElementById('load').textContent='No se pudo cargar el modelo 3D.'});
 
 let last=performance.now();const perf={n:0,t:0,p:0};
-document.getElementById('bHQ').onclick=()=>setHQ(!HQ);
+const GPU=(()=>{try{const gl=renderer.getContext();const e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}catch(e){return '?'}})();
+const SOFT=/swiftshader|llvmpipe|softpipe|basic render|microsoft basic|software/i.test(GPU);
+if(SOFT){document.getElementById('sw').hidden=false}
+const fpsS={n:0,t0:performance.now(),v:0};
+function diag(now){fpsS.n++;if(now-fpsS.t0>1000){const v=Math.round(fpsS.n*1000/(now-fpsS.t0));fpsS.n=0;fpsS.t0=now;if(v<5&&fpsS.v)return;fpsS.v=v;
+  document.getElementById('diag').textContent=`${GPU.replace(/ANGLE \(|\)$/g,'').slice(0,70)} · ${fpsS.v} fps (girando)`}}
+document.getElementById('bHQ').onclick=()=>setHQ(!HQ);if(SOFT)setHQ(false);
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(anim){const k=ease(Math.min(1,(now-anim.t0)/anim.ms));camera.position.lerpVectors(anim.from,anim.to,k);controls.target.lerpVectors(anim.tf,anim.tt,k);if(k>=1)anim=null}
@@ -366,6 +373,7 @@ renderer.setAnimationLoop(now=>{
   if(!(moved||moving||dirty>0||measuring))return;
   if(dirty>0)dirty--;
   if(measuring){perf.n++;if(perf.n>20)perf.t+=now-perf.p;perf.p=now;if(perf.n===90&&HQ&&perf.t/69>30)setHQ(false)}
+  diag(now);
   if(HQ)composer.render(dt);else renderer.render(scene,camera)});
 }
 </script>
