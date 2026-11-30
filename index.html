@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipo Parte B en 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ficha técnica de taller, precisa y tranquila
+   IDEA: banco de montaje: el equipo sobre la mesa y cada pieza que se saca se enseña sola en el atril
+   PICTURE: el propio PC en 3D ocupa casi toda la pantalla
+   COLOUR and TYPE: grafito, acento cobalto #1240e0 y ámbar solo para la pieza elegida; Space Grotesk + Inter
+   LAYOUT: visor a la izquierda, ficha a la derecha; en móvil, ficha debajo */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ff,#0a0d18);--panel:light-dark(#ffffff,#111626);--ink:light-dark(#0d1220,#e9edf8);--mute:light-dark(#4a5372,#9aa4c2);--line:light-dark(#d6dcf0,#232a40);--acc:#1240e0;--sel:#f2a400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--acc);color:#fff;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.strip h1{font:600 clamp(20px,2.6vw,28px)/1.1 "Space Grotesk",sans-serif;margin:0}
+.strip p{margin:0;font-size:14px;opacity:.92}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:calc(100vh - 56px);min-height:560px}
+.view{position:relative;background:radial-gradient(circle at 50% 42%,#2b3555,#0b0f1c 78%);overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.tools{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px Inter,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid #ffffff33;background:#0d1220cc;color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{border-color:#fff}button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+button.back{background:var(--sel);color:#111;border-color:var(--sel)}
+.tip{position:absolute;pointer-events:none;background:#0d1220ee;color:#fff;font-size:13px;padding:5px 9px;border-radius:6px;transform:translate(12px,12px);display:none;white-space:nowrap}
+.hint{position:absolute;left:12px;bottom:12px;color:#c8d0ea;font-size:13px;background:#0d122099;padding:6px 10px;border-radius:6px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#c8d0ea;font-size:15px}
+.cap{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);max-width:min(620px,90%);background:#0d1220e6;color:#fff;border-left:4px solid var(--sel);padding:10px 14px;border-radius:6px;font-size:15px;display:none}
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.card{padding:18px 18px 14px;border-bottom:1px solid var(--line)}
+.card h2{font:600 22px/1.15 "Space Grotesk",sans-serif;margin:0 0 6px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.card .meta{margin-top:8px;font-size:13px;color:var(--mute)}
+.card ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.card li{padding:7px 10px;border-radius:6px;background:light-dark(#f1f4fd,#182038);font-size:14px;line-height:1.35;opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s,background .4s}
+.card li.in{opacity:1;transform:none}.card li.now{background:var(--sel);color:#111}
+.list{overflow:auto;padding:6px 8px 16px}
+.list h3{font:600 13px Inter,sans-serif;color:var(--mute);margin:14px 10px 4px}
+.list a{display:block;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
+.list a:hover{background:light-dark(#eef2ff,#1a2136)}
+.list a.on{background:var(--sel);color:#111}
+@media(max-width:860px){.wrap{grid-template-columns:1fr;height:auto}.view{height:68vh;min-height:420px}aside{border-left:0;border-top:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="strip">
+  <h1>Equipo de la parte B en 3D</h1>
+  <p>Caja TooQ TQC-3008U3C · ASUS PRIME B760M-A WIFI D4 · Intel Core i5-14400 · Lexar 16 GB DDR4 · SSD Apacer 1 TB · 2 monitores ViewSonic 24" · Logitech K120 · Trust</p>
+</header>
+<div class="wrap">
+  <div class="view" id="view">
+    <canvas id="c" aria-label="Modelo 3D del ordenador; arrastra para girar"></canvas>
+    <div class="load" id="load">Cargando el modelo 3D…</div>
+    <div class="tools" id="tools">
+      <button id="bBack" class="back" hidden>← Volver al equipo</button>
+      <button id="bSide" aria-pressed="false">Poner lateral</button>
+      <button id="bExp" aria-pressed="false">Vista despiezada</button>
+      <button data-v="interior">Interior</button>
+      <button data-v="placa">Placa base</button>
+      <button data-v="trasera">Conectores traseros</button>
+      <button data-v="frontal">Frontal</button>
+      <button data-v="puesto">Puesto completo</button>
+      <button id="bHQ" aria-pressed="true" title="Desactívalo si va lento">Calidad alta</button><button id="bRot" aria-pressed="false">Girar solo</button>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="cap" id="cap"></div>
+    <div class="hint" id="hint">Arrastra para girar · rueda o pellizco para acercar · pulsa una pieza para sacarla y verla sola</div>
+  </div>
+  <aside>
+    <div class="card" id="card">
+      <h2>Pulsa una pieza</h2>
+      <p>Al pulsar un componente, sale del equipo, se queda solo girando y van apareciendo sus características. Modelo 3D a escala con las medidas reales.</p>
+    </div>
+    <nav class="list" id="list" aria-label="Componentes"></nav>
+  </aside>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
+import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import {GLB_B64} from './modelo.js';
+{
+const INFO=[
+ ['Componentes principales',[
+  ['Procesador Intel Core i5-14400','Intel Core i5-14400','Procesador de 14.ª generación, socket LGA1700.',['Por debajo no tiene pines: 1700 contactos planos dorados (es LGA)','En el centro de la cara inferior lleva pequeños condensadores','10 núcleos: 6 de rendimiento + 4 de eficiencia','16 hilos, hasta 4,7 GHz','Gráfica integrada Intel UHD 730: saca imagen a los 2 monitores','Virtualización VT-x y VT-d para las máquinas virtuales','65 W de base, 148 W como máximo']],
+  ['Disipador Intel Laminar RM1','Disipador Intel Laminar RM1','Viene en la caja del procesador.',['Base de cobre con pasta térmica ya aplicada de fábrica (3 franjas grises)','La pasta rellena los huecos entre el procesador y el disipador','Aletas radiales de aluminio con núcleo de cobre','Ventilador de 4 pines conectado a CPU_FAN','47 mm de alto: cabe en la caja (máx. 75 mm)','Se sujeta con 4 pines de presión']],
+  ['Memoria Lexar DDR4 16 GB (ranura A2)','Lexar DDR4 3200 16 GB','Un módulo en la ranura A2, la recomendada por ASUS.',['DDR4-3200, CL22, 1,2 V','Formato DIMM de 288 pines','Deja 3 ranuras libres','Ampliable a 32 GB en doble canal con otro módulo igual']],
+  ['Placa base ASUS PRIME B760M-A WIFI D4','ASUS PRIME B760M-A WIFI D4','Placa micro-ATX con chipset Intel B760.',['Medidas: 24,4 × 24,4 cm (micro-ATX)','Socket LGA1700: Intel Core de 12.ª, 13.ª y 14.ª gen.','4 ranuras DDR4, hasta 128 GB','2 ranuras M.2 y 4 puertos SATA 6 Gb/s','WiFi 6, Bluetooth y Ethernet 2,5 Gb integrados']],
+  ['SSD Apacer AS350 1 TB (SATA)','SSD Apacer AS350 Panther 1 TB','Disco del sistema y de las máquinas virtuales.',['Formato 2,5", conexión SATA III (6 Gb/s)','Lectura 560 MB/s, escritura 540 MB/s','Durabilidad: 835 TBW','Va atornillado en el soporte del suelo de la caja']],
+  ['Fuente SFX 500 W','Fuente SFX 500 W','Viene incluida con la caja TooQ, montada delante.',['Formato SFX: 125 × 100 × 63,5 mm','500 W: el equipo consume unos 200 W en el peor caso','Conectores ATX 20+4, CPU 4+4, 3 SATA y 1 Molex','Convierte 230 V de alterna en 12, 5 y 3,3 V de continua']],
+  ['Licencia Windows 11 Pro OEM','Windows 11 Pro OEM','Licencia FQC-10529 (pegatina en la caja).',['Incluye Hyper-V para las máquinas virtuales','Escritorio remoto y BitLocker','Se puede unir al dominio de la empresa','La licencia OEM queda ligada a este equipo']]]],
+ ['Caja TooQ TQC-3008U3C',[
+  ['Caja TooQ TQC-3008U3C','Caja TooQ TQC-3008U3C','Caja «slim» micro-ATX con peana.',['110 × 300 × 420 mm (ancho × alto × fondo): cabe en la cajonera de 140 × 380 × 450 mm','Para placas micro-ATX y mini-ITX','Bahías: 1 × 5,25" externa, 2 × 3,5" y 1 × 2,5"','Fuente SFX de 500 W incluida, montada delante','Disipador de hasta 75 mm y tarjetas de hasta 252 mm']],
+  ['Tapa lateral','Tapa lateral','Se quita para montar el equipo.',['Con rejilla de ventilación','Se sujeta con tornillos en la parte trasera']],
+  ['Frontal de la caja','Frontal','Frontal negro con logo TooQ.',['Franja de rejilla con los puertos','Bahía externa de 5,25" (vacía)','Lector de tarjetas SD/TF (microSD)']],
+  ['Boton de encendido','Botón de encendido','Va al cabezal PANEL de la placa.',['Anillo LED azul de encendido','Cableado con el panel frontal (F_PANEL)']],
+  ['Puertos frontales (USB y audio)','Puertos frontales','En la franja del frontal.',['2 USB 3.0 (azules)','2 USB 2.0 (negros)','Audio HD: auriculares (verde) y micrófono (rosa)']],
+  ['Bahia 5,25" (vacia)','Bahía externa de 5,25"','Hueco para una unidad óptica.',['No la usamos: el equipo no lleva lector','Se podría poner una grabadora de DVD']],
+  ['Bahias de 3,5" (2, vacias)','2 bahías de 3,5"','Para discos duros de 3,5".',['Vacías: el equipo solo lleva el SSD','Mejora posible: un disco duro para copias de seguridad']],
+  ['Soporte del SSD','Bahía de 2,5"','Bandeja metálica en el suelo de la caja.',['Aquí va el SSD Apacer, sujeto con 4 tornillos']],
+  ['Tapas de ranuras de expansion','Tapas de las ranuras','Tapas de perfil bajo en la trasera.',['Se quitan si se instala una tarjeta','Admite tarjetas de perfil bajo de hasta 252 mm']],
+  ['Entrada de corriente (C14)','Entrada de corriente','Conector C14 para el cable de 230 V.',['Va por dentro hasta la fuente SFX']]]],
+ ['Placa base: conectores internos',[
+  ['Socket LGA1700','Socket LGA1700','Zócalo del procesador.',['LGA (Land Grid Array): los pines están en el socket, no en el procesador','1700 pines elásticos dorados que tocan los contactos de la CPU','En PGA es al revés: los pines van en el procesador (p. ej. AMD AM4)','Marco y palanca de sujeción metálicos','Compatible con Intel Core 12.ª, 13.ª y 14.ª gen.']],
+  ['Disipadores de VRM','Disipadores de VRM','Sobre los reguladores de voltaje del procesador.',['Convierten 12 V en el voltaje de la CPU','Disipan el calor de las fases de alimentación']],
+  ['Conector EPS 8 pines (CPU)','Conector 8 pines +12 V (ATX12V)','Alimentación del procesador.',['8 pines: 4 de 12 V (amarillos) y 4 de masa','Cable CPU 4+4 de la fuente']],
+  ['Conectores de ventilador (CPU_FAN, CHA_FAN)','4 conectores de ventilador','Todos de 4 pines.',['CPU_FAN: ventilador del disipador','CPU_OPT: segundo ventilador de CPU','CHA_FAN1 y CHA_FAN2: ventiladores de caja (libres)']],
+  ['Ranuras de memoria DDR4 (4)','4 ranuras DDR4 DIMM','Doble canal (A1-A2 y B1-B2).',['Hasta 128 GB','Con un solo módulo se usa A2']],
+  ['Conector ATX 24 pines','Conector ATX 24 pines (EATXPWR)','Alimentación principal de la placa.',['24 pines: 3,3 V (naranja), 5 V (rojo), 12 V (amarillo)','Con pestaña de seguridad','Cable ATX 20+4 de la fuente']],
+  ['Cabezales USB 3.2 y USB-C frontal','Cabezales USB internos','Para los puertos de delante de la caja.',['2 cabezales USB 3.2 Gen 1 (azules, 19 pines)','1 conector USB-C frontal','Aquí va el cable azul del frontal']],
+  ['Puertos SATA (4)','4 puertos SATA 6 Gb/s','En ángulo recto, en el borde de la placa.',['SATA6G_1: cable de datos del SSD','Quedan 3 libres para más discos']],
+  ['Chipset Intel B760','Chipset Intel B760','Bajo el disipador con «PRIME».',['Gestiona SATA, USB, red y audio','Controla la segunda M.2 y las PCIe inferiores']],
+  ['Ranuras PCIe','3 ranuras PCIe 4.0','Todas libres.',['PCIe 4.0 x16 con refuerzo SafeSlot Core+, conectada a la CPU','PCIe 4.0 x16 (modo x4) y x16 (modo x1) del chipset','Valdrían para una gráfica o una tarjeta de red']],
+  ['Ranuras M.2 (libres)','2 ranuras M.2 (Key M)','Para SSD NVMe.',['PCIe 4.0 x4 cada una','Tamaños 2242, 2260 y 2280','Mejora prevista: SSD NVMe para las VM']],
+  ['Modulo WiFi 6 (M.2 E)','Módulo WiFi 6','Tarjeta M.2 E-key integrada en la placa.',['WiFi 6 2x2 (802.11ax)','Bluetooth 5.2','Conectado a las antenas traseras']],
+  ['Pila CMOS (CR2032)','Pila CMOS CR2032','Mantiene la hora y la BIOS.',['Pila de botón de 3 V','Si se quita, la BIOS vuelve a valores de fábrica']],
+  ['Audio frontal (AAFP)','Cabezal de audio frontal (AAFP)','Borde inferior de la placa.',['Para los jacks de auriculares y micrófono del frontal','Audio Realtek 7.1']],
+  ['Panel del sistema (PANEL)','Cabezal del panel del sistema','20-3 pines, borde inferior.',['Botón de encendido y reset','LED de encendido y de disco','Detección de apertura de la caja']],
+  ['Cabezales USB 2.0 (3)','3 cabezales USB 2.0','USB_E12, USB_E34 y USB_E5.',['Dos de 2 puertos cada uno','Uno de 1 puerto','Total: 5 USB 2.0 internos más']],
+  ['Cabezales RGB (3 ARGB + 1 Aura RGB)','Cabezales RGB','Para tiras de LED.',['3 cabezales Addressable Gen 2 (3 pines)','1 cabezal Aura RGB (4 pines)','No los usamos']],
+  ['COM, LPT, SPI TPM y S/PDIF','COM, LPT, TPM y S/PDIF','Cabezales de uso profesional.',['COM: puerto serie','LPT: puerto paralelo','SPI TPM (14-1 pines): módulo de seguridad','S/PDIF: salida de audio digital']],
+  ['Clear CMOS (CLRTC)','Clear CMOS (CLRTC)','Puente de 2 pines.',['Sirve para borrar la BIOS y dejarla de fábrica']]]],
+ ['Placa base: conectores traseros',[
+  ['Placa trasera I/O','Placa I/O trasera','Chapa alrededor de los conectores traseros.',[]],
+  ['PS/2 y USB 2.0 traseros','PS/2 y 4 USB 2.0','Para teclado y ratón.',['1 PS/2 combinado (morado)','4 USB 2.0: aquí van el teclado K120 y el ratón Trust']],
+  ['HDMI (2)','2 salidas HDMI','Una para cada monitor ViewSonic.',['Vídeo y audio digital','Funcionan con la gráfica integrada UHD 730']],
+  ['DisplayPort','DisplayPort 1.4','Tercera salida de vídeo.',['Permitiría un tercer monitor']],
+  ['USB 3.2 Gen 2 (rojos)','2 USB 3.2 Gen 2','USB rápidos.',['10 Gb/s','Para discos externos y pendrives rápidos']],
+  ['Ethernet RJ-45 2,5 Gb','Ethernet Realtek 2,5 Gb','Red por cable.',['Hasta 2,5 Gb/s','LED verde de enlace y naranja de actividad']],
+  ['Jacks de audio (3)','3 jacks de audio','Códec Realtek.',['Azul: entrada de línea','Verde: salida de línea','Rosa: micrófono']],
+  ['Conectores de antena WiFi','Conectores de antena','2 conectores dorados (SMA).',['Para las antenas del WiFi 6']],
+  ['Antenas WiFi 6','Antenas WiFi 6','Antenas externas.',['Requisito del enunciado: WiFi 6','Se enroscan en los conectores dorados']]]],
+ ['Cables',[
+  ['Cable ATX 24 pines','Cable ATX 24 pines','De la fuente a la placa.',['24 hilos: naranja 3,3 V, rojo 5 V, amarillo 12 V, negro masa']],
+  ['Cable EPS 8 pines','Cable CPU 4+4','De la fuente al conector del procesador.',['4 hilos amarillos (12 V) y 4 negros (masa)']],
+  ['Cables SATA (datos y alimentacion)','Cables SATA','Para el SSD.',['Rojo: datos, del SSD al puerto SATA6G_1','Hilos de colores: alimentación desde la fuente']],
+  ['Cables del panel frontal','Cables del frontal','Del frontal a la placa.',['Azul: USB 3.0','Hilos de colores: botón y LED al PANEL','Audio frontal al AAFP']],
+  ['Cable de corriente interno','Cable de corriente','De la entrada trasera C14 a la fuente.',[]],
+  ['Conectores libres de la fuente (2 SATA + Molex)','Conectores libres de la fuente','Sobran de la fuente SFX.',['2 conectores SATA de alimentación','1 conector Molex','Para añadir discos en las bahías libres']],
+  ['Cables de antena internos','Cables de antena','Del módulo WiFi a los conectores dorados.',[]],
+  ['Cables de monitores, teclado y raton','Cables del puesto','Conexiones externas.',['2 cables HDMI a los monitores','2 cables USB: teclado y ratón']]]],
+ ['Periféricos',[
+  ['Monitor ViewSonic VA2432-H (1)','Monitor ViewSonic VA2432-H','Monitor 1 de 2.',['24" Full HD 1920 × 1080, panel IPS','Sin marcos en 3 lados: bueno para poner dos juntos','Entradas HDMI y VGA; conectado por HDMI']],
+  ['Monitor ViewSonic VA2432-H (2)','Monitor ViewSonic VA2432-H','Monitor 2 de 2.',['24" Full HD IPS','Consumo típico 19 W','Conectado a la segunda HDMI de la placa']],
+  ['Teclado Logitech K120','Teclado Logitech K120','Teclado con cable USB.',['Distribución española con teclado numérico','Resistente a salpicaduras','Cable de 1,5 m']],
+  ['Raton Trust Basics','Ratón Trust Basics','Ratón óptico con cable USB.',['3 botones y rueda','1.200 DPI']]]]];
+const clean=s=>s.replace(/\s/g,'_').replace(/[\[\]\.:\/]/g,'');
+const byKey={};INFO.forEach(([sec,items])=>items.forEach(it=>byKey[clean(it[0])]={title:it[1],text:it[2],bul:it[3],sec}));
+const EXPLODE={'Tapa_lateral':[-.28,0,0],'Disipador_Intel_Laminar_RM1':[-.14,0,0],'Procesador_Intel_Core_i5-14400':[-.07,0,0],'Memoria_Lexar_DDR4_16_GB_(ranura_A2)':[-.1,.03,0],
+ 'Fuente_SFX_500_W':[-.05,.16,0],'SSD_Apacer_AS350_1_TB_(SATA)':[-.16,-.05,0],'Soporte_del_SSD':[-.08,-.05,0],'Frontal_de_la_caja':[0,0,.16],'Boton_de_encendido':[0,0,.18],
+ 'Puertos_frontales_(USB_y_audio)':[0,0,.18],'Antenas_WiFi_6':[0,.05,-.08],'Bahia_5,25"_(vacia)':[-.07,0,.05]};
+const VIEWS={interior:[[-.66,.26,.12],[.01,.15,-.01]],placa:[[-.4,.24,-.1],[.03,.15,-.08]],trasera:[[-.38,.34,-.78],[.02,.16,-.2]],frontal:[[-.42,.32,-.72*-1],[0,.15,.16]],puesto:[[-.35,1.25,2.15],[-.5,.18,-.05]]};
+
+const canvas=document.getElementById('c'),view=document.getElementById('view'),tip=document.getElementById('tip'),cap=document.getElementById('cap');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.NeutralToneMapping;renderer.toneMappingExposure=.95;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.03).texture;scene.environmentIntensity=.75;
+const camera=new THREE.PerspectiveCamera(36,1,.005,30);
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.minDistance=.04;controls.maxDistance=3.2;
+const key=new THREE.DirectionalLight(0xfff4e8,1.8);key.position.set(-.9,1.4,.8);key.castShadow=true;key.shadow.mapSize.set(4096,4096);
+Object.assign(key.shadow.camera,{left:-1.4,right:.6,top:1,bottom:-1,near:.1,far:5});key.shadow.bias=-.0003;key.shadow.normalBias=.0006;key.shadow.radius=3;scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fb6ff,1.1);rim.position.set(.6,.9,-1.2);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xdfe6ff,0x1a1f30,.28));
+RectAreaLightUniformsLib.init();const soft=new THREE.RectAreaLight(0xffffff,2.2,.9,.6);soft.position.set(-.75,.7,.35);soft.lookAt(0,.15,0);scene.add(soft);
+const soft2=new THREE.RectAreaLight(0xcfe0ff,1.4,.6,.4);soft2.position.set(-.2,.5,-.9);soft2.lookAt(0,.15,0);scene.add(soft2);
+const inner=new THREE.PointLight(0xfff2e0,.12,1.2,2);inner.position.set(-.3,.25,-.05);scene.add(inner);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.ShadowMaterial({opacity:.42}));ground.rotation.x=-Math.PI/2;ground.position.y=-.001;ground.receiveShadow=true;scene.add(ground);
+
+// ---- posprocesado: oclusión ambiental (GTAO), brillo de pantallas y LEDs, antialias MSAA ----
+const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4,format:THREE.RGBAFormat});
+const composer=new EffectComposer(renderer,rt);composer.setPixelRatio(Math.min(devicePixelRatio,2));
+composer.addPass(new RenderPass(scene,camera));
+const gtao=new GTAOPass(scene,camera,4,4);gtao.output=GTAOPass.OUTPUT.Default;gtao.blendIntensity=1;
+gtao.updateGtaoMaterial({radius:.035,distanceExponent:1.4,thickness:.03,scale:1,samples:16,distanceFallOff:1});
+gtao.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:6,rings:2,samples:16});
+composer.addPass(gtao);
+const bokeh=new BokehPass(scene,camera,{focus:.6,aperture:.0018,maxblur:.0045});composer.addPass(bokeh);
+const bloom=new UnrealBloomPass(new THREE.Vector2(4,4),.2,.35,2.4);composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const film=new ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform sampler2D tDiffuse;uniform float t;varying vec2 vUv;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=vUv-.5;float v=1.-dot(d,d)*.55;c.rgb*=v;c.rgb+=(h(gl_FragCoord.xy)-.5)*.018*c.a;gl_FragColor=c;}'});
+composer.addPass(film);
+let HQ=true;
+function setHQ(v){HQ=v;const pr=v?Math.min(devicePixelRatio,2):Math.min(devicePixelRatio,1.25);renderer.setPixelRatio(pr);composer.setPixelRatio(pr);
+  key.shadow.mapSize.set(v?4096:2048,v?4096:2048);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}resize();
+  const b=document.getElementById('bHQ');if(b){b.setAttribute('aria-pressed',v);b.textContent=v?'Calidad alta':'Calidad normal'}}
+
+// ---- texturas de detalle procedurales (pintura en polvo, aluminio cepillado, plástico) ----
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function vnoise(n,cells,r){const g=new Float32Array(cells*cells).map(r),h=new Float32Array(n*n),sm=t=>t*t*(3-2*t);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const fx=x/n*cells,fy=y/n*cells,x0=fx|0,y0=fy|0,tx=sm(fx-x0),ty=sm(fy-y0),x1=(x0+1)%cells,y1=(y0+1)%cells;
+    const a=g[y0*cells+x0],b=g[y0*cells+x1],c=g[y1*cells+x0],d=g[y1*cells+x1];h[y*n+x]=(a+(b-a)*tx)*(1-ty)+(c+(d-c)*tx)*ty}return h}
+function heightMap(n,kind,seed){const r=rng(seed),h=new Float32Array(n*n);
+  if(kind==='brush'){const row=new Float32Array(n).map(r);const v=vnoise(n,8,r);
+    for(let y=0;y<n;y++){const k=(row[y]*.6+row[(y+1)%n]*.4);for(let x=0;x<n;x++)h[y*n+x]=k*.85+v[y*n+x]*.15}}
+  else{const oct=kind==='fine'?[[64,.6],[128,.4]]:[[16,.25],[48,.35],[128,.4]];
+    for(const [c,w] of oct){const v=vnoise(n,c,r);for(let i=0;i<n*n;i++)h[i]+=v[i]*w}}
+  return h}
+function mkTex(n,fill,srgb){const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);fill(im.data);x.putImageData(im,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t}
+function detailSet(kind,seed,str,rlo){const n=512,h=heightMap(n,kind,seed);
+  const nrm=mkTex(n,d=>{for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x,dx=(h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n])*str,dy=(h[((y+1)%n)*n+x]-h[((y+n-1)%n)*n+x])*str,l=Math.hypot(dx,dy,1);
+    d[i*4]=(-dx/l*.5+.5)*255;d[i*4+1]=(-dy/l*.5+.5)*255;d[i*4+2]=(1/l*.5+.5)*255;d[i*4+3]=255}});
+  let mn=1e9,mx=-1e9;for(const v of h){mn=Math.min(mn,v);mx=Math.max(mx,v)}
+  const rgh=mkTex(n,d=>{for(let i=0;i<n*n;i++){const v=(rlo+(1-rlo)*(h[i]-mn)/(mx-mn))*255;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255}});
+  return {nrm,rgh}}
+const DETAIL={};
+function detailFor(name){
+  const K={'Chapa negra':['grain',3,.9,.8,7],'Chapa interior':['grain',4,.9,.8,7],'Fuente gris':['grain',5,.8,.75,7],'Acero galvanizado':['grain',6,.6,.6,4],
+    'Aluminio':['brush',7,1.6,.55,3],'Aluminio oscuro':['brush',8,1.6,.6,3],'Plata':['fine',9,.5,.75,8],
+    'Plastico negro':['fine',10,.7,.75,14],'Ranura negra':['fine',11,.6,.8,14],'Ranura gris':['fine',12,.6,.8,14],'Conector blanco':['fine',13,.5,.8,14],
+    'Goma':['grain',14,1.2,.85,12],'SSD gris':['grain',15,.6,.8,6],'Bobina':['grain',16,1.4,.7,20],'Pantalla marco':['fine',17,.4,.7,10]}[name];
+  if(!K)return null;const [kind,seed,str,rlo,rep]=K;const id=kind+seed;
+  if(!DETAIL[id])DETAIL[id]=detailSet(kind,seed,str*5,rlo);
+  return {...DETAIL[id],rep,ns:kind==='brush'?.22:kind==='fine'?.12:.22}}
+function applyDetail(mt){if(mt.name==='PCB verde')mt.color.multiplyScalar(.6);if(mt.name==='Estano'){mt.roughness=.5;mt.color.multiplyScalar(.75)}if(mt.name==='Serigrafia placa'&&mt.clearcoat)mt.clearcoatRoughness=.35;const d=detailFor(mt.name);if(!d)return;
+  const nm=d.nrm.clone(),rm=d.rgh.clone();nm.repeat.set(d.rep,d.rep);rm.repeat.set(d.rep,d.rep);nm.needsUpdate=rm.needsUpdate=true;
+  mt.normalMap=nm;mt.normalScale=new THREE.Vector2(d.ns,d.ns);mt.roughnessMap=rm;mt.roughness=Math.min(1,mt.roughness*1.15);mt.needsUpdate=true}
+
+const parts={};let root,hover=null,exploded=false,tExp=-1e9,anim=null,show=null,bulTimer=null;
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+function fly(p,t,ms=900){anim={from:camera.position.clone(),to:p.clone(),tf:controls.target.clone(),tt:t.clone(),t0:performance.now(),ms}}
+function setView(n){const [p,t]=VIEWS[n];fly(new THREE.Vector3(...p),new THREE.Vector3(...t))}
+function resize(){const r=view.getBoundingClientRect();renderer.setSize(r.width,r.height,false);composer.setSize(r.width,r.height);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(view);
+const mats=o=>{const a=[];o.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>a.push(x))});return a};
+function tint(o,col,amt){for(const mt of mats(o)){mt.emissive.copy(mt.userData.e0);mt.emissiveIntensity=mt.userData.i0;if(col){mt.emissive.set(col);mt.emissiveIntensity=amt}}}
+function fade(o,a){for(const mt of mats(o)){mt.transparent=a<1||mt.userData.t0;mt.opacity=a*mt.userData.o0;mt.depthWrite=a>.98}}
+
+function card(name,bullets){
+  const info=byKey[name]||{title:name.replace(/_/g,' '),text:'',bul:[]};const c=document.getElementById('card');c.innerHTML='';
+  const h=document.createElement('h2');h.textContent=info.title;const p=document.createElement('p');p.textContent=info.text;c.append(h,p);
+  if(bullets){const m=document.createElement('p');m.className='meta';m.textContent=bullets;c.append(m)}
+  const ul=document.createElement('ul');(info.bul||[]).forEach(b=>{const li=document.createElement('li');li.textContent=b;ul.append(li)});c.append(ul);
+  document.querySelectorAll('.list a').forEach(a=>a.classList.toggle('on',a.dataset.k===name));
+  clearInterval(bulTimer);const lis=[...ul.children];let i=0;
+  const step=()=>{lis.forEach(l=>l.classList.remove('now'));if(i<lis.length){lis[i].classList.add('in','now');cap.textContent=lis[i].textContent;cap.style.display='block';i++}else{clearInterval(bulTimer);cap.style.display='none'}};
+  if(lis.length){step();bulTimer=setInterval(step,2200)}else cap.style.display='none';
+}
+function startShow(name){
+  const o=parts[name];if(!o||!root)return;
+  if(show){endShow(()=>startShow(name));return}
+  tint(o,null);if(name==='Tapa_lateral')o.visible=true;
+  const box=new THREE.Box3().setFromObject(o),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
+  const pivot=new THREE.Object3D();pivot.position.copy(c);scene.add(pivot);pivot.attach(o);
+  const diag=sz.length(),sc=Math.min(6,Math.max(1,.24/diag));
+  const pcPart=c.x>-.25;const dest=c.clone().add(pcPart?new THREE.Vector3(-.3,.1,0):new THREE.Vector3(0,.14,0));
+  show={name,o,pivot,c,dest,sc,t0:performance.now(),dir:1,cam:[camera.position.clone(),controls.target.clone()],others:Object.values(parts).filter(x=>x!==o&&x.visible)};
+  const d=diag*sc*1.6+.06;const vdir=camera.position.clone().sub(controls.target).normalize();vdir.y=Math.max(vdir.y,.25);vdir.normalize();
+  fly(dest.clone().add(vdir.multiplyScalar(d)),dest,1100);
+  const mm=[sz.x,sz.y,sz.z].map(v=>Math.round(v*1000)).sort((a,b)=>b-a).join(' × ');
+  card(name,`Medidas aprox.: ${mm} mm${sc>1.05?` · ampliado ×${sc.toFixed(1)} para verlo mejor`:''}`);
+  document.getElementById('bBack').hidden=false;document.querySelectorAll('[data-v],#bExp,#bSide').forEach(b=>b.hidden=true);
+  document.getElementById('hint').textContent='Pieza sacada del equipo · arrastra para girarla · «Volver al equipo» o Esc para devolverla';
+}
+function endShow(after){
+  if(!show||show.dir<0)return;show.dir=-1;show.t0=performance.now();show.after=after;
+  const [p,t]=show.cam;fly(p,t,1000);clearInterval(bulTimer);cap.style.display='none';
+}
+function finishShow(){
+  const s=show;root.attach(s.o);scene.remove(s.pivot);s.others.forEach(x=>{x.visible=true;fade(x,1)});
+  if(s.name==='Tapa_lateral'&&document.getElementById('bSide').getAttribute('aria-pressed')!=='true')s.o.visible=false;
+  show=null;document.getElementById('bBack').hidden=true;document.querySelectorAll('[data-v],#bExp,#bSide').forEach(b=>b.hidden=false);
+  document.getElementById('hint').textContent='Arrastra para girar · rueda o pellizco para acercar · pulsa una pieza para sacarla y verla sola';
+  document.querySelectorAll('.list a').forEach(a=>a.classList.remove('on'));
+  if(s.after)s.after();
+}
+document.getElementById('bBack').onclick=()=>endShow();
+addEventListener('keydown',e=>{if(e.key==='Escape')endShow()});
+function toggleSide(){const o=parts['Tapa_lateral'];if(!o)return;o.visible=!o.visible;const b=document.getElementById('bSide');b.setAttribute('aria-pressed',o.visible);b.textContent=o.visible?'Quitar lateral':'Poner lateral'}
+document.getElementById('bSide').onclick=toggleSide;
+document.getElementById('bExp').onclick=e=>{exploded=!exploded;tExp=performance.now();e.currentTarget.setAttribute('aria-pressed',exploded)};
+document.getElementById('bRot').onclick=e=>{controls.autoRotate=!controls.autoRotate;controls.autoRotateSpeed=1.4;e.currentTarget.setAttribute('aria-pressed',controls.autoRotate)};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+
+const list=document.getElementById('list');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+list.innerHTML=INFO.map(([sec,items])=>`<h3>${esc(sec)}</h3>`+items.map(it=>`<a href="#" data-k="${esc(clean(it[0]))}">${esc(it[1])}</a>`).join('')).join('');
+list.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();startShow(a.dataset.k)});
+
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();
+function top(o){while(o.parent&&o.parent!==root&&!(show&&o.parent===show.pivot))o=o.parent;return o}
+function pick(ev){const r=canvas.getBoundingClientRect();mp.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,camera);
+  const hits=ray.intersectObjects(scene.children,true).filter(h=>{const o=top(h.object);return o.visible&&parts[o.name]===o});return hits.length?top(hits[0].object).name:null}
+let down=null;
+canvas.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+canvas.addEventListener('pointerup',e=>{if(!root||!down)return;if(Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&!show){const n=pick(e);if(n){tint(parts[n],null);hover=null;startShow(n)}}down=null});
+canvas.addEventListener('pointermove',e=>{if(!root||e.pointerType!=='mouse'||show){tip.style.display='none';return}const n=pick(e);
+  if(n!==hover){if(hover&&parts[hover])tint(parts[hover],null);hover=n;if(n)tint(parts[n],0x1240e0,.4)}
+  if(n){const r=view.getBoundingClientRect();tip.style.display='block';tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.textContent=(byKey[n]||{title:n}).title;canvas.style.cursor='pointer'}
+  else{tip.style.display='none';canvas.style.cursor='grab'}});
+canvas.addEventListener('pointerleave',()=>tip.style.display='none');
+
+const bin=Uint8Array.from(atob(GLB_B64),c=>c.charCodeAt(0)).buffer;
+new GLTFLoader().parse(bin,'',g=>{
+  root=g.scene;scene.add(root);
+  root.children.forEach(o=>{parts[o.name]=o;o.userData.p0=o.position.clone();
+    o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;
+      m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();
+      for(const mt of (Array.isArray(m.material)?m.material:[m.material])){applyDetail(mt);mt.userData.e0=mt.emissive.clone();mt.userData.i0=mt.emissiveIntensity;mt.userData.o0=mt.opacity;mt.userData.t0=mt.transparent}}})});
+  if(parts['Tapa_lateral'])parts['Tapa_lateral'].visible=false;
+  // mesa de madera bajo todo el puesto
+  {const bb=new THREE.Box3().setFromObject(root),c=document.createElement('canvas');c.width=1024;c.height=1024;const x=c.getContext('2d'),r=rng(77);
+   x.fillStyle='#664629';x.fillRect(0,0,1024,1024);
+   for(let i=0;i<900;i++){const y=r()*1024,a=r()*.10+.02,w=r()*2.5+.4,ph=r()*6,amp=r()*6;x.strokeStyle=r()<.5?`rgba(40,22,10,${a})`:`rgba(190,150,105,${a})`;x.lineWidth=w;x.beginPath();
+     for(let X=0;X<=1024;X+=32){const Y=y+Math.sin(X/180+ph)*amp;X?x.lineTo(X,Y):x.moveTo(X,Y)}x.stroke()}
+   const wt=new THREE.CanvasTexture(c);wt.colorSpace=THREE.SRGBColorSpace;wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.anisotropy=renderer.capabilities.getMaxAnisotropy();
+   const sx=bb.max.x-bb.min.x+.3,sz=bb.max.z-bb.min.z+.3;wt.repeat.set(sx/1.2,sz/1.2);
+   const desk=new THREE.Mesh(new THREE.BoxGeometry(sx,.03,sz),new THREE.MeshPhysicalMaterial({map:wt,roughness:.55,clearcoat:.3,clearcoatRoughness:.4}));
+   desk.position.set((bb.min.x+bb.max.x)/2,-.0151,(bb.min.z+bb.max.z)/2);desk.receiveShadow=true;desk.castShadow=true;scene.add(desk);ground.visible=false;
+   // aula: suelo, pared con zócalo y patas de la mesa
+   const DY=.75,cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;
+   const mk=(n,f,rep)=>{const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');f(g,n);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t};
+   const rr=rng(91);
+   const floorT=mk(1024,(g,n)=>{g.fillStyle='#8d8f8c';g.fillRect(0,0,n,n);for(let i=0;i<14000;i++){const v=110+rr()*60|0;g.fillStyle=`rgba(${v},${v},${v-4},.18)`;g.fillRect(rr()*n,rr()*n,2+rr()*5,2+rr()*5)}
+     g.strokeStyle='rgba(40,40,40,.35)';g.lineWidth=3;for(let k=0;k<=2;k++){g.beginPath();g.moveTo(k*n/2,0);g.lineTo(k*n/2,n);g.stroke();g.beginPath();g.moveTo(0,k*n/2);g.lineTo(n,k*n/2);g.stroke()}},10);
+   const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshStandardMaterial({map:floorT,roughness:.55}));floor.rotation.x=-Math.PI/2;floor.position.set(cx,-DY-.03,cz);floor.receiveShadow=true;scene.add(floor);
+   const wallT=mk(512,(g,n)=>{g.fillStyle='#d9d5cc';g.fillRect(0,0,n,n);for(let i=0;i<9000;i++){const v=200+rr()*40|0;g.fillStyle=`rgba(${v},${v-3},${v-10},.25)`;g.fillRect(rr()*n,rr()*n,1+rr()*3,1+rr()*3)}},6);
+   const wz=bb.min.z-.155;
+   const wall=new THREE.Mesh(new THREE.PlaneGeometry(12,3.4),new THREE.MeshStandardMaterial({map:wallT,roughness:.92}));wall.position.set(cx,-DY-.03+1.7,wz);wall.receiveShadow=true;scene.add(wall);
+   {const H2=4.4,D2=7,W2=7;const wm=new THREE.MeshStandardMaterial({map:wallT,roughness:.92,side:THREE.BackSide});const cm=new THREE.MeshStandardMaterial({color:0xf2f1ee,roughness:.95,side:THREE.BackSide});
+    const room=new THREE.Mesh(new THREE.BoxGeometry(W2,H2,D2),[wm,wm,cm,new THREE.MeshBasicMaterial({visible:false}),wm,wm]);room.position.set(cx,-DY-.03+H2/2,wz+D2/2-.001);room.receiveShadow=true;scene.add(room);
+    for(const sxx of [-1,1]){const pl=new THREE.Mesh(new THREE.BoxGeometry(.012,.09,D2),new THREE.MeshStandardMaterial({color:0x3a3a3c,roughness:.5}));pl.position.set(cx+sxx*(W2/2-.006),-DY-.03+.045,wz+D2/2);scene.add(pl)}}
+   const plinth=new THREE.Mesh(new THREE.BoxGeometry(12,.09,.012),new THREE.MeshStandardMaterial({color:0x3a3a3c,roughness:.5}));plinth.position.set(cx,-DY-.03+.045,wz+.006);scene.add(plinth);
+   const steel=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.6,roughness:.45});
+   for(const sx_ of [-1,1])for(const sz_ of [-1,1]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.04,DY,.04),steel);leg.position.set(cx+sx_*(sx/2-.06),-.03-DY/2,cz+sz_*(sz/2-.06));leg.castShadow=leg.receiveShadow=true;scene.add(leg)}
+   for(const sz_ of [-1,1]){const ap=new THREE.Mesh(new THREE.BoxGeometry(sx-.12,.07,.02),steel);ap.position.set(cx,-.03-.035,cz+sz_*(sz/2-.06));scene.add(ap)}
+   const lamp=new THREE.RectAreaLight(0xfff6ea,2.2,1.2,.3);lamp.position.set(cx,1.6,cz+.3);lamp.lookAt(cx,0,cz);scene.add(lamp)}
+  document.getElementById('load').remove();const [p,t]=VIEWS.interior;camera.position.set(...p);controls.target.set(...t);
+},()=>{document.getElementById('load').textContent='No se pudo cargar el modelo 3D.'});
+
+let last=performance.now();const perf={n:0,t:0,p:0};
+document.getElementById('bHQ').onclick=()=>setHQ(!HQ);
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(anim){const k=ease(Math.min(1,(now-anim.t0)/anim.ms));camera.position.lerpVectors(anim.from,anim.to,k);controls.target.lerpVectors(anim.tf,anim.tt,k);if(k>=1)anim=null}
+  if(root&&!show){const k=ease(Math.min(1,(now-tExp)/900)),f=exploded?k:1-k;
+    for(const [n,off] of Object.entries(EXPLODE)){const o=parts[n];if(o)o.position.set(o.userData.p0.x+off[0]*f,o.userData.p0.y+off[1]*f,o.userData.p0.z+off[2]*f)}}
+  if(show){const s=show,k=ease(Math.min(1,(now-s.t0)/1000)),f=s.dir>0?k:1-k;
+    s.pivot.position.lerpVectors(s.c,s.dest,f);s.pivot.scale.setScalar(1+(s.sc-1)*f);
+    s.others.forEach(x=>{fade(x,1-f);x.visible=f<.99});
+    if(s.dir>0)s.pivot.rotation.y+=dt*.7;else{s.pivot.rotation.y=s.r0===undefined?(s.r0=((s.pivot.rotation.y%(2*Math.PI))+2*Math.PI)%(2*Math.PI)>Math.PI?s.pivot.rotation.y%(2*Math.PI)-2*Math.PI:s.pivot.rotation.y%(2*Math.PI)):s.r0*(1-k)}
+    if(s.dir<0&&k>=1)finishShow()}
+  controls.update();
+  if(root&&perf.n<120){perf.n++;if(perf.n>30)perf.t+=now-perf.p;perf.p=now;if(perf.n===120&&HQ&&perf.t/89>40)setHQ(false)}
+  if(HQ){film.uniforms.t.value=(now%1000)/100;const fd=camera.position.distanceTo(controls.target);bokeh.uniforms.focus.value+=(fd-bokeh.uniforms.focus.value)*.2;bokeh.uniforms.aperture.value=.0018/Math.max(.25,fd);composer.render(dt)}else renderer.render(scene,camera)});
+}
+</script>
+</body>
+</html>
